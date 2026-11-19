@@ -2,6 +2,7 @@
 import {useEffect,useState} from "react";
 import {DateTime} from "luxon";
 import {ZONE,type Window} from "../../lib/live-availability";
+import {publicStarts} from "../../lib/studio-availability.mjs";
 type Feed={availableThrough:string;month:string;checkedAt:string;expiresAt:string;open:Window[]};
 export default function LiveCalendar({onSelect}:{onSelect:(date:string,time:string,duration:string)=>void}) {
   const [month,setMonth]=useState(DateTime.now().setZone(ZONE).toFormat("yyyy-MM"));
@@ -12,7 +13,7 @@ export default function LiveCalendar({onSelect}:{onSelect:(date:string,time:stri
   const now=DateTime.now().setZone(ZONE); const first=DateTime.fromFormat(month,"yyyy-MM",{zone:ZONE});
   const live=feed&&feed.month===month&&!error&&DateTime.fromISO(feed.expiresAt)>now?feed:null;
   function ranges(date:string){const start=DateTime.fromISO(date,{zone:ZONE});const end=start.plus({days:1});return (live?.open||[]).flatMap(w=>{const a=DateTime.max(DateTime.fromISO(w.start).setZone(ZONE),start,now);const b=DateTime.min(DateTime.fromISO(w.end).setZone(ZONE),end);return b>a?[{a,b}]:[];});}
-  function starts(date:string){const start=DateTime.fromISO(date,{zone:ZONE});const end=start.plus({days:1});const out:DateTime[]=[];for(const w of live?.open||[]){let a=DateTime.max(DateTime.fromISO(w.start).setZone(ZONE),start,now);a=a.startOf("minute").plus({minutes:a.second||a.millisecond?1:0});a=a.plus({minutes:(15-a.minute%15)%15});const limit=DateTime.fromISO(w.end);for(;a<end&&a.plus({minutes})<=limit;a=a.plus({minutes:15}))out.push(a);}return out;}
+  function starts(date:string){return publicStarts(live?.open||[],date,minutes,now);}
   const days=Array.from({length:first.daysInMonth||0},(_,i)=>first.plus({days:i}));
   return <section className="live-calendar" aria-labelledby="availability-title"><div className="time-request-heading"><div><p className="eyebrow">Find a time that works for your guests</p><h2 id="availability-title">Studio availability</h2></div><label>Session length<select value={minutes} onChange={e=>setMinutes(Number(e.target.value))}><option value={60}>1 hour</option><option value={90}>90 minutes</option><option value={120}>2 hours</option><option value={180}>3 hours</option><option value={240}>Half day (4 hours)</option><option value={480}>Full day (8 hours)</option></select></label></div>
   <p>Browse all open windows up to six months ahead. All times are New York time. Unavailable times are faded; personal calendar details stay private. Select a start time to prepare a request. Ezra confirms your reservation by email.</p>

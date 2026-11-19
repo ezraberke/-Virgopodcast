@@ -12,6 +12,24 @@ export async function GET(request:NextRequest) {
   const now=DateTime.now().setZone(ZONE); const horizon=now.startOf("month").plus({months:6});
   if(!/^\d{4}-\d{2}$/.test(month)||!first.isValid||first<now.startOf("month")||first>=horizon) return NextResponse.json({error:"Choose a month within the next six months."},{status:400,headers});
   try {
+    // A protected Preview uses the already-public feed only. Never copy production credentials,
+    // forward request headers, accept another upstream, or send anything other than the month.
+    if (process.env.VERCEL_ENV === "preview") {
+      const url = new URL("https://www.virgopodcast.com/api/live-availability");
+      url.searchParams.set("month", month);
+      const response = await fetch(url, { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(7000) });
+      if (!response.ok) throw new Error("Public calendar unavailable");
+      const publicFeed = await response.json() as Record<string, unknown>;
+      if (publicFeed.month !== month || publicFeed.timeZone !== ZONE ||
+          !["availableThrough", "checkedAt", "expiresAt", "start", "end"].every(key => typeof publicFeed[key] === "string") ||
+          !Array.isArray(publicFeed.open) ||
+          !publicFeed.open.every(w => w && typeof w.start === "string" && typeof w.end === "string")) {
+        throw new Error("Public calendar feed invalid");
+      }
+      const { timeZone, availableThrough, checkedAt, expiresAt, start, end } = publicFeed;
+      const open = publicFeed.open.map(({ start, end }) => ({ start, end }));
+      return NextResponse.json({ month, timeZone, availableThrough, checkedAt, expiresAt, start, end, open }, { headers });
+    }
     // Explicit operational release gate: never interpret a missing calendar/configuration as free.
     if(process.env.LIVE_AVAILABILITY_ENABLED!=="true") throw new Error("Not enabled");
     const email=process.env.GOOGLE_CLIENT_EMAIL; const key=process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g,"\n");

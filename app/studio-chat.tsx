@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { BOOKING_PAGE } from "../lib/booking-links";
 import { STUDIO_EMAIL } from "../lib/contact";
 import { getStudioReplies, starterQuestions } from "../lib/studio-chat.mjs";
+import { availabilityReply } from "../lib/studio-availability.mjs";
 import styles from "./studio-chat.module.css";
 
 const links: Record<string, { href: string; label: string }> = {
@@ -21,11 +22,14 @@ export default function StudioChat() {
   const log = useRef<HTMLDivElement>(null);
   const [question, setQuestion] = useState("");
   const [open, setOpen] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const requestInProgress = useRef(false);
   const [lines, setLines] = useState<Line[]>([]);
+  const replyContext = useRef<{ family?: string; minutes?: number } | undefined>(undefined);
 
   useEffect(() => {
     if (open && log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [lines, open]);
+  }, [lines, open, checking]);
 
   function show() {
     dialog.current?.showModal();
@@ -37,13 +41,41 @@ export default function StudioChat() {
     launcher.current?.focus();
   }
 
-  function ask(value: string) {
+  async function ask(value: string) {
     const text = value.trim().slice(0, 360);
-    if (!text) return;
-    const replies: Line[] = getStudioReplies(text).map((answer) => ({ role: "studio", ...answer }));
-    setLines((previous) => [...previous.slice(-24), { role: "visitor", text }, ...replies]);
+    if (!text || requestInProgress.current) return;
+    setLines((previous) => [...previous.slice(-24), { role: "visitor", text }]);
     setQuestion("");
     input.current?.focus();
+
+    const answers = getStudioReplies(text, replyContext.current);
+    const last = answers[0];
+    replyContext.current = last && "family" in last ? { family: last.family, minutes: last.minutes } : undefined;
+    const replies: Line[] = [];
+    for (const answer of answers) {
+      const lookup = "lookup" in answer && answer.lookup;
+      if (!lookup) {
+        replies.push({ role: "studio", text: answer.text, action: answer.action });
+        continue;
+      }
+      requestInProgress.current = true;
+      setChecking(true);
+      let feed: unknown = null;
+      try {
+        // Same audience-public read-only feed as /book; only month leaves the browser.
+        const r = await fetch(`/api/live-availability?month=${encodeURIComponent(lookup.month ?? "")}`, {
+          cache: "no-store", signal: AbortSignal.timeout(8000),
+        });
+        if (r.ok) feed = await r.json();
+      } catch {
+        // A timeout, network issue or malformed JSON must not imply an opening.
+      }
+      const result = availabilityReply(lookup, feed);
+      replies.push({ role: "studio", text: result.text + answer.text, action: result.action });
+      requestInProgress.current = false;
+      setChecking(false);
+    }
+    setLines((previous) => [...previous, ...replies]);
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -74,6 +106,7 @@ export default function StudioChat() {
               </div>
             );
           })}
+          {checking && <p role="status">Checking live availability…</p>}
         </div>
         {lines.length === 0 && <div className={styles.suggestions} aria-label="Suggested questions">
           {starterQuestions.map((suggestion) => <button type="button" key={suggestion} onClick={() => ask(suggestion)}>{suggestion}</button>)}
@@ -81,7 +114,7 @@ export default function StudioChat() {
         <form onSubmit={submit} className={styles.form}>
           <label htmlFor="virgo-studio-question" className={styles.sr}>Ask a studio question</label>
           <input ref={input} id="virgo-studio-question" placeholder="Ask a studio question" value={question} maxLength={360} onChange={(event) => setQuestion(event.target.value)} autoComplete="off" />
-          <button type="submit" disabled={!question.trim()}>Send</button>
+          <button type="submit" disabled={checking || !question.trim()}>Send</button>
         </form>
         <p className={styles.note}>Please don’t enter payment details. <a href={`mailto:${STUDIO_EMAIL}`}>Email Ezra</a></p>
       </dialog>
