@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import StudioChat from "./studio-chat";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.virgopodcast.com"),
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en">
       <body>
         {children}
+        <StudioChat />
       </body>
     </html>
   );
