@@ -12,7 +12,7 @@ const feed = {
   open:[{start:"2026-12-03T09:09:00-05:00",end:"2026-12-03T11:30:00-05:00"},{start:"2026-12-03T13:30:00-05:00",end:"2026-12-03T17:00:00-05:00"}],
 };
 test("visible starter questions answer one intent", () => {
-  assert.deepEqual(starterQuestions.map(q => first(q).id), ["pricing","included","clarify-clips","booking"]);
+  assert.deepEqual(starterQuestions.map(q => first(q).id), ["pricing","included","clarify-clips","booking","work-sample"]);
 });
 test("gives exact selected rates without a matrix or hourly extrapolation", () => {
   const answer = first("How much is Ready to Publish for 2 hours?");
@@ -102,4 +102,28 @@ test("bare availability questions return real upcoming times, not a generic book
   assert.equal(first("How do I book?").lookup,undefined);
   assert.equal(first("Do you have any openings this weekend?").lookup.scope,"this weekend");
   assert.equal(first("What about 2 hours?",first("When can I book?")).lookup.kind,"upcoming");
+});
+
+test("direct work sample and separate studio photos", () => {
+  for (const q of ["Can I hear an example?", "Can I see your work?", "Do you have a portfolio?", "Can I listen to some of your work?"]) {
+    assert.equal(first(q).action,"sample");
+    assert.match(first(q).text,/Burnout Bouts/);
+  }
+  assert.equal(first("Can I see photos of your studio?").action,"studio");
+});
+test("recording interest, recurring contact and next real opening when date is full", () => {
+  assert.match(first("I’m interested in recording my podcast").text,/What date.*how long/);
+  assert.equal(first("We need to record multiple episodes every week").action,"contact");
+  const pending=first("I’m interested in a 2 hour recording");
+  assert.equal(first("Dec 3",pending).lookup.minutes,120);
+  const afterInterest=first("Two hours",first("I’m interested in recording"));
+  assert.match(afterInterest.text,/What date/);
+  assert.equal(first("Dec 3",afterInterest).lookup.minutes,120);
+  const selected = first("Dec 3 at 2pm for 2 hours");
+  assert.equal(first("I’d like to book it",{ ...selected, foundOpen: true }).action,"contact");
+  assert.equal(first("I’d like to book it",selected).id,"clarify-start");
+  const full={...feed,open:[{start:"2026-12-04T10:00:00-05:00",end:"2026-12-04T14:00:00-05:00"}]};
+  const desired=first("Dec 3 at 2pm for 3 hours").lookup;
+  assert.match(availabilityReply(desired,full,now).text,/Friday, December 4 at 10:00 AM/);
+  assert.doesNotMatch(availabilityReply(desired,full,now).text,/reserved|guaranteed/);
 });

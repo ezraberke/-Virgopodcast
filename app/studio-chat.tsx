@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { BOOKING_PAGE } from "../lib/booking-links";
 import { STUDIO_EMAIL } from "../lib/contact";
@@ -8,10 +9,17 @@ import { availabilityReply, upcomingAvailabilityReply } from "../lib/studio-avai
 import styles from "./studio-chat.module.css";
 
 const links: Record<string, { href: string; label: string }> = {
+  sample: { href: "https://open.spotify.com/episode/4zoX1ptRC91saYvEXVs5KJ", label: "Listen to Burnout Bouts on Spotify" },
+  studio: { href: "/#studio", label: "See studio photos" },
   booking: { href: BOOKING_PAGE, label: "See availability" },
   contact: { href: `mailto:${STUDIO_EMAIL}`, label: "Email Ezra" },
   packages: { href: "/#packages", label: "Compare packages" },
 };
+
+const studioPhotos = [
+  { src: "/assets/ask-virgo-studio-wide.webp", width: 768, height: 576, alt: "Wide view of VIRGO’s recording lounge with two blue armchairs, a gray sofa and a microphone against black curtains." },
+  { src: "/assets/ask-virgo-studio-detail.webp", width: 360, height: 480, alt: "Side view of the VIRGO set with a blue chair, microphone, branded monitor and bookshelf." },
+];
 
 type Line = { role: "visitor" | "studio"; text: string; action?: string };
 
@@ -25,7 +33,7 @@ export default function StudioChat() {
   const [checking, setChecking] = useState(false);
   const requestInProgress = useRef(false);
   const [lines, setLines] = useState<Line[]>([]);
-  const replyContext = useRef<ReturnType<typeof getStudioReplies>[number] | undefined>(undefined);
+  const replyContext = useRef<(ReturnType<typeof getStudioReplies>[number] & { foundOpen?: boolean }) | undefined>(undefined);
 
   useEffect(() => {
     if (open && log.current) log.current.scrollTop = log.current.scrollHeight;
@@ -80,6 +88,7 @@ export default function StudioChat() {
             return upcomingAvailabilityReply(lookup, feeds);
           })()
         : availabilityReply(lookup, lookup.month ? await loadMonth(lookup.month) : null);
+      replyContext.current = { ...answer, foundOpen: "foundOpen" in result && result.foundOpen === true };
       replies.push({ role: "studio", text: result.text + answer.text, action: result.action });
       requestInProgress.current = false;
       setChecking(false);
@@ -111,7 +120,19 @@ export default function StudioChat() {
               <div key={index + ":" + line.text} className={line.role === "visitor" ? styles.visitor : styles.reply}>
                 <span className={styles.sr}>{line.role === "visitor" ? "You: " : "VIRGO: "}</span>
                 {line.text}
-                {action && <a className={styles.action} href={action.href} onClick={() => action.href.startsWith("/") && dialog.current?.close()}>{action.label} <span aria-hidden="true">↗</span></a>}
+                {line.action === "studio" && (
+                  <div className={styles.photos} aria-label="VIRGO studio photos">
+                    {studioPhotos.map(photo => (
+                      <a key={photo.src} href={photo.src} target="_blank" rel="noopener noreferrer" aria-label={`Open photo: ${photo.alt}`}>
+                        <Image src={photo.src} width={photo.width} height={photo.height} alt={photo.alt} unoptimized />
+                      </a>
+                    ))}
+                  </div>
+                )}
+                {action && <a className={styles.action} href={action.href}
+                  target={line.action === "sample" ? "_blank" : undefined}
+                  rel={line.action === "sample" ? "noopener noreferrer" : undefined}
+                  onClick={() => action.href.startsWith("/") && dialog.current?.close()}>{action.label} <span aria-hidden="true">↗</span></a>}
               </div>
             );
           })}

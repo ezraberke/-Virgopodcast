@@ -21,3 +21,7 @@
 .note a { text-decoration:underline; }
 .panel :is(button,a,input):focus-visible,.launcher:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
 .sr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
+
+.photos { display:grid; grid-template-columns:16fr 9fr; align-items:start; gap:.35rem; margin:.55rem 0 .2rem; }
+.photos a { display:block; min-width:0; border-radius:.4rem; overflow:hidden; }
+.photos img { display:block; width:100%; height:auto; }
