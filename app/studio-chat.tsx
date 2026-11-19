@@ -4,7 +4,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { BOOKING_PAGE } from "../lib/booking-links";
 import { STUDIO_EMAIL } from "../lib/contact";
 import { getStudioReplies, starterQuestions } from "../lib/studio-chat.mjs";
-import { availabilityReply } from "../lib/studio-availability.mjs";
+import { availabilityReply, upcomingAvailabilityReply } from "../lib/studio-availability.mjs";
 import styles from "./studio-chat.module.css";
 
 const links: Record<string, { href: string; label: string }> = {
@@ -25,7 +25,7 @@ export default function StudioChat() {
   const [checking, setChecking] = useState(false);
   const requestInProgress = useRef(false);
   const [lines, setLines] = useState<Line[]>([]);
-  const replyContext = useRef<{ family?: string; minutes?: number } | undefined>(undefined);
+  const replyContext = useRef<ReturnType<typeof getStudioReplies>[number] | undefined>(undefined);
 
   useEffect(() => {
     if (open && log.current) log.current.scrollTop = log.current.scrollHeight;
@@ -50,7 +50,7 @@ export default function StudioChat() {
 
     const answers = getStudioReplies(text, replyContext.current);
     const last = answers[0];
-    replyContext.current = last && "family" in last ? { family: last.family, minutes: last.minutes } : undefined;
+    replyContext.current = last;
     const replies: Line[] = [];
     for (const answer of answers) {
       const lookup = "lookup" in answer && answer.lookup;
@@ -60,17 +60,26 @@ export default function StudioChat() {
       }
       requestInProgress.current = true;
       setChecking(true);
-      let feed: unknown = null;
-      try {
-        // Same audience-public read-only feed as /book; only month leaves the browser.
-        const r = await fetch(`/api/live-availability?month=${encodeURIComponent(lookup.month ?? "")}`, {
-          cache: "no-store", signal: AbortSignal.timeout(8000),
-        });
-        if (r.ok) feed = await r.json();
-      } catch {
-        // A timeout, network issue or malformed JSON must not imply an opening.
+      async function loadMonth(month: string) {
+        try {
+          // Only the checked month reaches the audience-public, read-only endpoint.
+          const r = await fetch(`/api/live-availability?month=${encodeURIComponent(month)}`, {
+            cache: "no-store", signal: AbortSignal.timeout(8000),
+          });
+          if (r.ok) return await r.json() as unknown;
+        } catch {
+          // Never imply an opening when a calendar read fails.
+        }
+        return null;
       }
-      const result = availabilityReply(lookup, feed);
+      const result = lookup.kind === "upcoming" && "days" in lookup
+        ? await (async () => {
+            const days = (lookup.days ?? []) as (string | null)[];
+            const months = [...new Set(days.flatMap(day => day ? [day.slice(0,7)] : []))];
+            const feeds = Object.fromEntries(await Promise.all(months.map(async month => [month, await loadMonth(month)])));
+            return upcomingAvailabilityReply(lookup, feeds);
+          })()
+        : availabilityReply(lookup, lookup.month ? await loadMonth(lookup.month) : null);
       replies.push({ role: "studio", text: result.text + answer.text, action: result.action });
       requestInProgress.current = false;
       setChecking(false);

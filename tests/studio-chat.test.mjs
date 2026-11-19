@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DateTime } from "luxon";
 import { getStudioReplies, starterQuestions } from "../lib/studio-chat.mjs";
-import { availabilityReply, publicStarts } from "../lib/studio-availability.mjs";
+import { availabilityReply, publicStarts, upcomingAvailabilityReply } from "../lib/studio-availability.mjs";
 const now = DateTime.fromISO("2026-11-19T11:00:00-05:00",{setZone:true});
 const first = (question, previous) => getStudioReplies(question, previous, now)[0];
 const feed = {
@@ -76,4 +76,30 @@ test("fails closed before suggesting any time on feed error or expiry", () => {
   for (const unsafe of [null,{...feed,expiresAt:now.toISO()},{...feed,month:"2026-11"},{...feed,open:[{start:"not valid",end:"not valid"}]}]) {
     assert.match(availabilityReply(r,unsafe,now).text,/couldn’t verify/);
   }
+});
+
+test("ordinal dates and availability typos still get actual calendar starts", () => {
+  const question = "im looking to book a two hour studio booking on december 8th, what times are avaialble";
+  const answer = first(question);
+  assert.equal(answer.lookup.day,"2026-12-08");
+  assert.equal(answer.lookup.minutes,120);
+  const fresh = {...feed,open:[{start:"2026-12-08T12:45:00-05:00",end:"2026-12-09T00:00:00-05:00"}]};
+  const reply = availabilityReply(answer.lookup,fresh,now);
+  assert.match(reply.text,/open starts.*december 8.*2 hours.*12:45 pm.*10:00 pm.*Email Ezra/i);
+  const follow=first("What about 3 hours?",answer);
+  assert.equal(follow.lookup.day,"2026-12-08");
+  assert.equal(follow.lookup.minutes,180);
+  assert.equal(first("after 5pm?",answer).lookup.at,null);
+  assert.deepEqual(first("after 5pm?",answer).lookup.part,[1021,1440]);
+});
+test("bare availability questions return real upcoming times, not a generic booking redirect", () => {
+  const requests = ["Can I book?", "What time can I book?", "When can I book?", "What is your next availability?", "Any openings?"].map(q=>first(q));
+  for (const req of requests) assert.equal(req.lookup.kind,"upcoming");
+  const lookup = requests[0].lookup;
+  const nov = {...feed,month:"2026-11",start:"2026-11-01T00:00:00-04:00",end:"2026-12-01T00:00:00-05:00",open:[{start:"2026-11-20T00:00:00-05:00",end:"2026-11-20T11:00:00-05:00"}]};
+  assert.match(upcomingAvailabilityReply(lookup,{"2026-11":nov},now).text,/fri, nov 20 at 9:00 am/i);
+  assert.match(upcomingAvailabilityReply(lookup,{},now).text,/couldn’t verify/);
+  assert.equal(first("How do I book?").lookup,undefined);
+  assert.equal(first("Do you have any openings this weekend?").lookup.scope,"this weekend");
+  assert.equal(first("What about 2 hours?",first("When can I book?")).lookup.kind,"upcoming");
 });
