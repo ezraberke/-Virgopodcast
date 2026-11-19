@@ -119,7 +119,7 @@ export default function StudioChat() {
             return (
               <div key={index + ":" + line.text} className={line.role === "visitor" ? styles.visitor : styles.reply}>
                 <span className={styles.sr}>{line.role === "visitor" ? "You: " : "VIRGO: "}</span>
-                {line.text}
+                <div>{line.text}</div>
                 {line.action === "studio" && (
                   <div className={styles.photos} aria-label="VIRGO studio photos">
                     {studioPhotos.map(photo => (

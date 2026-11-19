@@ -105,7 +105,7 @@ test("bare availability questions return real upcoming times, not a generic book
 });
 
 test("direct work sample and separate studio photos", () => {
-  for (const q of ["Can I hear an example?", "Can I see your work?", "Do you have a portfolio?", "Can I listen to some of your work?"]) {
+  for (const q of ["Can I hear an example?", "Can I see your work?", "Do you have a portfolio?", "Can I listen to some of your work?", "are there any prior works i can see", "Any previous projects I can check out?", "What prior work can I hear?"]) {
     assert.equal(first(q).action,"sample");
     assert.match(first(q).text,/Burnout Bouts/);
   }
@@ -126,4 +126,14 @@ test("recording interest, recurring contact and next real opening when date is f
   const desired=first("Dec 3 at 2pm for 3 hours").lookup;
   assert.match(availabilityReply(desired,full,now).text,/Friday, December 4 at 10:00 AM/);
   assert.doesNotMatch(availabilityReply(desired,full,now).text,/reserved|guaranteed/);
+});
+
+test("edited episode turnaround answers the exact question without promising raw delivery", () => {
+  for (const q of ["how quickly do i get the recordings back fully edited", "How fast can I get the fully edited recording?", "When will I receive the edited episode?"]) {
+    const reply = first(q);
+    assert.equal(reply.id, "turnaround");
+    assert.match(reply.text, /Ready to Publish.*fully edited episode.*under 24 hours/);
+    assert.match(reply.text, /custom edit.*confirm the turnaround/);
+  }
+  assert.notEqual(first("how quickly do i get the raw recordings back").id, "turnaround");
 });
