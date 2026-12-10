@@ -113,7 +113,7 @@ export default function StudioChat() {
           <button type="button" aria-label="Close studio chat" onClick={() => dialog.current?.close()}>×</button>
         </header>
         <div ref={log} className={styles.log} role="log" aria-label="Studio chat conversation" aria-live="polite" aria-relevant="additions">
-          <div className={styles.reply}>Hi! Ask about recording, rates, edits, or booking a session.</div>
+          <div className={styles.reply}>Hi! Ask about recording, editing packages, or booking a session.</div>
           {lines.map((line, index) => {
             const action = line.action && links[line.action];
             return (

@@ -2,36 +2,30 @@ import { Footer, Header } from "./site-chrome";
 import { BOOKING_EMAIL } from "../lib/contact";
 import { BOOKING_PAGE } from "../lib/booking-links";
 
+const sessionLengths = ["1 hour", "2 hours", "Half day", "Full day"];
+
 const packages = [
   {
     eyebrow: "Record",
     title: "Studio session",
     description: "Professional recording with an on-site producer. Leave with the raw footage.",
-    price: "$75",
-    rows: ["2 hours — $125", "Half day — $200", "Full day — $350"],
   },
   {
     eyebrow: "Most popular",
     title: "Ready to publish",
     description: "Studio recording plus a polished, upload-ready episode delivered in less than 24 hours.",
-    price: "$125",
-    rows: ["2 hours — $175", "Half day — $250", "Full day — $395"],
     featured: true,
   },
   {
     eyebrow: "For podcasters",
     title: "Podcast Starter Kit",
     description: "A finished episode, vertical social edits and a managed launch backed by our viewer guarantee.",
-    price: "$160",
-    rows: ["2 hours — $250", "Half day — $350", "Full day — $550"],
     guarantee: "100 real viewers—or your money back",
   },
   {
     eyebrow: "For creators",
     title: "Creator Starter Kit",
     description: "Studio recording, finished social content and a VIRGO-managed distribution plan.",
-    price: "$160",
-    rows: ["2 hours — $250", "Half day — $350", "Full day — $550"],
   },
 ];
 
@@ -60,7 +54,7 @@ export default function Home() {
           <div className="container studio-facts" aria-label="Studio highlights">
             <div><strong>3 cameras</strong><span>Every conversation, covered</span></div>
             <div><strong>Producer included</strong><span>We handle the technical side</span></div>
-            <div><strong>From $75 / hour</strong><span>Choose the support you need</span></div>
+            <div><strong>Flexible packages</strong><span>Choose the support you need</span></div>
             <div><strong>Under 24 hours</strong><span>Ready-to-publish episode delivery</span></div>
           </div>
         </section>
@@ -92,14 +86,13 @@ export default function Home() {
                 <article className={item.featured ? "price-card featured" : "price-card"} key={item.title}>
                   <p className="price-eyebrow">{item.eyebrow}</p><h3>{item.title}</h3>
                   <p className="price-description">{item.description}</p>
-                  <div className="price"><strong>{item.price}</strong><span>/ one hour</span></div>
-                  <ul>{item.rows.map((row) => <li key={row}>{row}</li>)}</ul>
+                  <ul aria-label="Session lengths">{sessionLengths.map((length) => <li key={length}>{length}</li>)}</ul>
                   {item.guarantee && <p className="price-guarantee">{item.guarantee}</p>}
                   <a className={item.featured ? "button button-primary full" : "button button-outline full"} href={BOOKING_PAGE}>Choose a time <span aria-hidden="true">↗</span></a>
                 </article>
               ))}
             </div>
-            <p className="pricing-note">Custom sets, advanced graphics and additional deliverables are quoted separately. One-hour sessions book directly in Google Calendar. Email us for longer sessions.</p>
+            <p className="pricing-note"><a href={BOOKING_EMAIL}>Email us for a quote</a> or to arrange a longer session. One-hour sessions book directly in Google Calendar. Custom sets, advanced graphics and additional deliverables are quoted separately.</p>
           </div>
         </section>
 

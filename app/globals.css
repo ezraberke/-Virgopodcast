@@ -765,10 +765,9 @@ a:focus-visible, summary:focus-visible, button:focus-visible { outline: 3px soli
 .refresh-home .price-card h3 { font-size: 1.65rem; min-height: 60px; }
 .refresh-home .price-eyebrow { font-size: .62rem; }
 .refresh-home .price-description { min-height: 105px; margin-bottom: 0; font-size: .81rem; color: #566276; }
-.refresh-home .featured .price-description, .refresh-home .featured .price span { color: #c3cde0; }
-.refresh-home .price { margin: 26px 0; }
-.refresh-home .price strong { font-size: 3rem; }
-.refresh-home .price-card ul { margin-bottom: 20px; }
+.refresh-home .featured .price-description { color: #c3cde0; }
+.refresh-home .price-card ul { margin: 24px 0 20px; }
+.refresh-home .pricing-note a { text-decoration: underline; text-underline-offset: 3px; }
 .refresh-home .price-card .button { padding: 0 14px; }
 .refresh-home .price-guarantee { margin: 0 0 18px; font-size: .72rem; font-weight: 650; }
 .refresh-home .pricing-note { font-size: .77rem; max-width: 820px; }
